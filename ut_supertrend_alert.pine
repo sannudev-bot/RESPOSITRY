@@ -1,0 +1,46 @@
+//@version=5
+// SPX500 UT Bot + Supertrend -> Webhook alert (5-minute chart)
+// UT Bot = entry trigger. Supertrend = direction filter. Alert fires ONLY on a confirmed (closed) bar.
+// IMPORTANT: Replace the defaults below with the client's EXACT UT Bot / Supertrend settings.
+indicator("SPX500 UT Bot + Supertrend -> Webhook", overlay=true)
+
+keyValue  = input.float(1.0, "UT Bot Key Value (a)", step=0.5, group="UT Bot")
+atrPeriod = input.int(10, "UT Bot ATR Period", group="UT Bot")
+useHA     = input.bool(false, "UT Bot: Heikin Ashi source", group="UT Bot")
+stFactor  = input.float(3.0, "Supertrend Factor", step=0.1, group="Supertrend")
+stLen     = input.int(10, "Supertrend ATR Length", group="Supertrend")
+token     = input.string("CHANGE_ME", "Webhook token (same as WEBHOOK_TOKEN on server)", group="Webhook")
+symLabel  = input.string("SPX500", "Symbol label sent to server", group="Webhook")
+
+// ---------- UT Bot ----------
+src = useHA ? request.security(ticker.heikinashi(syminfo.tickerid), timeframe.period, close) : close
+xATR  = ta.atr(atrPeriod)
+nLoss = keyValue * xATR
+float trail = 0.0
+trail := src > nz(trail[1], 0) and src[1] > nz(trail[1], 0) ? math.max(nz(trail[1]), src - nLoss) : src < nz(trail[1], 0) and src[1] < nz(trail[1], 0) ? math.min(nz(trail[1]), src + nLoss) : src > nz(trail[1], 0) ? src - nLoss : src + nLoss
+ema   = ta.ema(src, 1)
+above = ta.crossover(ema, trail)
+below = ta.crossover(trail, ema)
+utBuy  = src > trail and above
+utSell = src < trail and below
+
+// ---------- Supertrend (filter) ----------
+[stLine, stDir] = ta.supertrend(stFactor, stLen)
+stBuy  = stDir < 0
+stSell = stDir > 0
+
+buySig  = utBuy and stBuy
+sellSig = utSell and stSell
+
+plot(trail, "UT trailing stop", color=color.new(color.orange, 40))
+plot(stLine, "Supertrend", color=stDir < 0 ? color.green : color.red)
+plotshape(buySig, "BUY", shape.labelup, location.belowbar, color.green, text="BUY", textcolor=color.white)
+plotshape(sellSig, "SELL", shape.labeldown, location.abovebar, color.red, text="SELL", textcolor=color.white)
+
+// ---------- Webhook (only on closed candle) ----------
+if barstate.isconfirmed and (buySig or sellSig)
+    dir   = buySig ? "BUY" : "SELL"
+    openT = str.format_time(time, "yyyy-MM-dd'T'HH:mm:ssZ", "Asia/Kolkata")   // candle OPEN time, IST
+    sid   = syminfo.ticker + "_" + timeframe.period + "_" + str.tostring(time) + "_" + dir
+    msg   = '{"token":"' + token + '","strategy":"SPX500_UT_SUPERTREND","symbol":"' + symLabel + '","timeframe":"' + timeframe.period + '","signal":"' + dir + '","utbot":"' + dir + '","supertrend":"' + dir + '","candle_closed":true,"candle_time":"' + openT + '","signal_id":"' + sid + '"}'
+    alert(msg, alert.freq_once_per_bar_close)

@@ -1,0 +1,19 @@
+# Virtual environments & Python caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local secrets & runtime SQLite database (create .env from env.example on VPS)
+.env
+bridge.db
+bridge.db-*
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Logs & OS junk
+*.log
+.DS_Store
+Thumbs.db

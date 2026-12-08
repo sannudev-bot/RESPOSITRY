@@ -1,0 +1,109 @@
+{% macro render_bots(bot_id, bots_overview) %}
+  <a href="/lite?bot=normal" class="botbtn {{ 'active' if bot_id == 'normal' else '' }}">
+    Bot 1: Normal Bot ({{ 'ONLINE' if bots_overview['normal']['online'] else 'OFFLINE' }} &middot; {{ 'AUTO ON' if bots_overview['normal']['auto'] else 'OFF' }}{{ (' · ' ~ bots_overview['normal']['open_count'] ~ ' OPEN') if bots_overview['normal']['open_count'] else '' }})
+  </a>
+  <a href="/lite?bot=shadow7" class="botbtn {{ 'active' if bot_id == 'shadow7' else '' }}">
+    Bot 2: 7PM Shadow Auto ({{ 'ONLINE' if bots_overview['shadow7']['online'] else 'OFFLINE' }} &middot; {{ 'AUTO ON' if bots_overview['shadow7']['auto'] else 'OFF' }}{{ (' · ' ~ bots_overview['shadow7']['open_count'] ~ ' OPEN') if bots_overview['shadow7']['open_count'] else '' }})
+  </a>
+{% endmacro %}
+
+{% macro render_status(bot_id, s, hb, st, pos, mkt_tel, day_stats, snap, trades_used, mood=None, tel=None) %}
+  {% if mood %}
+  <div class="mood mood-{{mood.level}}">
+    <b>BOT MOOD: {{mood.state}}</b> &mdash; {{mood.reason}}
+  </div>
+  {% endif %}
+  <b>EA ({{ 'Magic 50050002' if bot_id == 'shadow7' else 'Magic 50050001' }}):</b>
+  <span class="{{'ok' if hb<30 else 'bad'}}">{{'online' if hb<30 else 'OFFLINE'}} ({{hb if hb<9999 else '?'}}s ago)</span>
+  {% if tel and tel.has_data %}
+  &nbsp;|&nbsp; <b>MT5 Algo:</b> <span class="{{'ok' if (tel.algo_allowed or 0)|int == 1 else 'bad'}}">{{'ON' if (tel.algo_allowed or 0)|int == 1 else 'OFF'}}</span>
+  {% endif %}<br>
+  <b>Day status:</b> {{st}} &nbsp;
+  <b>Today trades:</b> {{trades_used}} / {{s.max_daily_trades or '1'}} &nbsp;
+  <b>Today P/L:</b> <span class="{{'ok' if day_stats.today_pl >= 0 else 'bad'}}">${{"%+.2f"|format(day_stats.today_pl)}}</span> ({{day_stats.winning_trades}}W/{{day_stats.losing_trades}}L) &nbsp;
+  <b>Timeframe:</b> {{s.chart_tf or 'M5'}}<br>
+  <b>Auto trading:</b> <span class="{{'ok' if s.auto=='1' else 'bad'}}">{{'ON' if s.auto=='1' else 'OFF'}}</span> &nbsp;
+  <b>Emergency stop:</b> {{'ACTIVE' if s.stop=='1' else 'off'}} &nbsp;
+  <b>Position:</b> {{pos or 'none'}}
+  {% if mkt_tel.has_data %}
+  <br><b>Balance:</b> ${{ "%.2f"|format(mkt_tel.balance) }} &nbsp;
+  <b>Equity:</b> ${{ "%.2f"|format(mkt_tel.equity) }} &nbsp;
+  <b>SPX500:</b> {{mkt_tel.bid}} / {{mkt_tel.ask}} &nbsp;
+  <b>Spread:</b> {{"%.1f"|format(mkt_tel.spread_pts or 0)}} / {{s.max_spread or '3.0'}} pts
+  {% endif %}
+  <hr style="border:none;border-top:1px solid #8883;margin:8px 0">
+  <b>Time (IST):</b> {{snap.now_ist}} &nbsp;
+  <b>Window ({{snap.window_str}}):</b> <span class="{{'ok' if snap.window_ok else 'warn'}}">{{'IN WINDOW' if snap.window_ok else 'CLOSED'}}</span><br>
+  <b>Supertrend ({{s.st_atr or '10'}},{{s.st_factor or '3.0'}}):</b> <span class="{{snap.st_level}}">{{snap.st_text}}</span> &nbsp;|&nbsp;
+  <b>UT Bot ({{s.ut_key or '1.0'}},{{s.ut_atr or '10'}}):</b>
+  <span class="{{'ok' if snap.ut_text=='BUY' else ('bad' if snap.ut_text=='SELL' else 'muted')}}">{{snap.ut_text}}</span>
+  {% if snap.last_ut != 'NOTHING' and snap.ut_text == 'NOTHING' %}
+    <small class="muted">(last: {{snap.last_ut}})</small>
+  {% endif %}
+  &nbsp;|&nbsp;
+  <b>Signal Match:</b> <span class="{{snap.match_level}}">{{snap.match_text}}</span>
+{% endmacro %}
+
+{% macro render_running(tel) %}
+  <div class="card">
+    {% if tel.positions %}
+      <b class="ok">TRADE RUNNING NOW ({{tel.positions|length}} OPEN)</b>
+    {% else %}
+      <b>LIVE RUNNING TRADES (0 OPEN)</b>
+    {% endif %}
+    <table>
+      <tr><th>Ticket</th><th>Role</th><th>Side</th><th>Lot</th><th>Entry</th><th>Current</th><th>SL</th><th>TP</th><th>P/L</th></tr>
+      {% for p in tel.positions %}
+      <tr>
+        <td>{{p.ticket}}</td><td>{{p.role}}</td><td>{{p.dir}}</td><td>{{"%.2f"|format(p.lot)}}</td>
+        <td>{{p.entry}}</td><td>{{p.current}}</td><td>{{p.sl if p.sl > 0 else 'NO SL'}}</td><td>{{p.tp if p.tp > 0 else 'NONE'}}</td>
+        <td class="{{'ok' if (p.profit + p.swap) >= 0 else 'bad'}}">${{"%+.2f"|format(p.profit + p.swap)}}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9" class="muted">No open bot trade right now (open trades appear automatically within 2s).</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+{% endmacro %}
+
+{% macro render_events(ev) %}
+  {% for e in ev %}
+  <tr><td>{{e.ts}}</td><td>{{e.category}}</td><td>{{e.type}}</td><td>{{e.detail}}</td></tr>
+  {% else %}
+  <tr><td colspan="4" class="muted">No events recorded yet for this bot.</td></tr>
+  {% endfor %}
+{% endmacro %}
+
+{% macro render_prediction(pred) %}
+{# Commented out from lite panel on request:
+  <b>Quant Prediction Engine (Testing Only &mdash; No Auto Trade):</b>
+  {% if not pred.ready %}
+    <span class="muted">{{pred.summary}}</span>
+  {% else %}
+    <span class="muted">({{pred.tf}} AR(3)+Holt+WLS+EWMA+Ticks &middot; {{pred.updated_ist}})</span><br>
+    <b>1m Next Move:</b>
+    <span class="{{'ok' if pred.h60.dir=='UP' else ('bad' if pred.h60.dir=='DOWN' else 'muted')}}">{{pred.h60.dir}} {{"%+.4f"|format(pred.h60.pred_pct)}}% ({{"%+.2f"|format(pred.h60.pred_pts)}} pts)</span>
+    &nbsp;|&nbsp; <b>Prob:</b> <span class="ok">{{pred.h60.prob_up}}% UP</span> / <span class="bad">{{pred.h60.prob_down}}% DOWN</span>
+    &nbsp;|&nbsp; <b>95% Range:</b> {{pred.h60.low_px}}&ndash;{{pred.h60.high_px}}<br>
+    <b>5m Forecast:</b>
+    <span class="{{'ok' if pred.h300.dir=='UP' else ('bad' if pred.h300.dir=='DOWN' else 'muted')}}">{{pred.h300.dir}} {{"%+.4f"|format(pred.h300.pred_pct)}}% ({{"%+.2f"|format(pred.h300.pred_pts)}} pts)</span>
+    &nbsp;|&nbsp; <b>Prob:</b> {{pred.h300.prob_up}}% UP / {{pred.h300.prob_down}}% DOWN
+    &nbsp;|&nbsp; <b>Regime:</b> {{pred.regime}} (t={{pred.metrics.t_stat}}, Z={{pred.metrics.z_score}}, VR={{pred.metrics.variance_ratio}})<br>
+    <b>Live Tick Move:</b> 15s speed {{"%+.3f"|format(pred.tick.vel_15s)}} pts/s &nbsp;|&nbsp;
+    60s Up-Ticks: {{pred.tick.up_ratio_60s}}% ({{pred.tick.up_60s}}U/{{pred.tick.down_60s}}D, {{pred.tick.ticks_60s}} samples) &nbsp;|&nbsp;
+    EWMA Vol: {{pred.metrics.ewma_vol_pct}}% ({{pred.metrics.ewma_vol_pts}} pts)<br>
+    <b>Live Accuracy Test:</b>
+    1m: {{ (pred.accuracy.h60.accuracy_pct ~ '% (' ~ pred.accuracy.h60.hits ~ '/' ~ pred.accuracy.h60.total ~ ', MAE ' ~ pred.accuracy.h60.mae_pts ~ ' pts)') if pred.accuracy.h60.total else 'Waiting first 1m check...' }}
+    &nbsp;|&nbsp;
+    5m: {{ (pred.accuracy.h300.accuracy_pct ~ '% (' ~ pred.accuracy.h300.hits ~ '/' ~ pred.accuracy.h300.total ~ ')') if pred.accuracy.h300.total else 'Waiting 5m...' }}
+    {% if pred.accuracy.recent %}
+    <div style="margin-top:4px;font-size:12px">
+      {% for r in pred.accuracy.recent[:4] %}
+        <span class="{{'ok' if r.outcome=='HIT' else ('bad' if r.outcome=='MISS' else 'muted')}}" style="margin-right:8px">[{{r.time_ist}} {{ '1m' if r.horizon_sec==60 else '5m' }}: {{r.pred_dir}} &rarr; Actual {{"%+.2f"|format(r.actual_pts)}} pts {{r.outcome}}]</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endif %}
+#}
+{% endmacro %}
+
