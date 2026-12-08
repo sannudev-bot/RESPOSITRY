@@ -69,7 +69,15 @@ certbot --nginx -d "${DOMAIN}" --non-interactive --agree-tos --register-unsafely
 ```
 
 ## Step 4: Headless MT5 Setup (`/opt/mt5`) — No VNC
-Upload these from your Windows PC to `/opt/mt5` on the VPS (or copy `.ex5`/`.set` from `/opt/spx500-bot`):
+On your Windows PC, run `.\pack_mt5.ps1` inside the project folder to generate `mt5_files.zip` cleanly (automatically gathers `terminal64.exe`, `Config/servers.dat`, `SPX500_Bridge_EA.ex5`, `SPX500_Shadow7_EA.ex5`, and `MQL5/Presets/spx500.set` without `accounts.dat`).
+
+Upload `mt5_files.zip` via WinSCP / FileZilla / `scp` to `/opt/mt5/` and unzip on VPS:
+```bash
+mkdir -p /opt/mt5
+apt install -y unzip
+cd /opt/mt5 && unzip -o mt5_files.zip
+```
+Required structure inside `/opt/mt5`:
 - `/opt/mt5/terminal64.exe`
 - `/opt/mt5/Config/servers.dat`
 - `/opt/mt5/MQL5/Experts/SPX500_Bridge_EA.ex5` (and/or `SPX500_Shadow7_EA.ex5`)

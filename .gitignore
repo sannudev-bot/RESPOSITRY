@@ -13,7 +13,8 @@ bridge.db-*
 *.db-wal
 *.db-shm
 
-# Logs & OS junk
+# Logs, temporary staging folder & OS junk
 *.log
+mt5_stage/
 .DS_Store
 Thumbs.db
