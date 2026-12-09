@@ -5,8 +5,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# Local secrets & runtime SQLite database (create .env from env.example on VPS)
-.env
+# Runtime SQLite database (kept local; .env included per user request)
 bridge.db
 bridge.db-*
 *.db-journal

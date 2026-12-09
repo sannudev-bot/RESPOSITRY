@@ -17,8 +17,7 @@ apt install -y --install-recommends winehq-stable
 ```bash
 git clone https://github.com/sannudev-bot/RESPOSITRY.git /opt/spx500-bot
 cd /opt/spx500-bot
-cp env.example .env
-nano .env   # Set WEBHOOK_TOKEN, EA_KEY, PANEL_USER, PANEL_PASS
+[ -f .env ] || cp env.example .env
 sed -i 's/\r$//' .env
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
